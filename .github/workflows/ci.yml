@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: |
+          pip install flake8
+          flake8 clicharm/ --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Test imports
+        run: |
+          python -c "from clicharm import pretty_table, sparkline, make_banner, bar_chart, pie_chart, render_csv, render_log, highlight_code, show_progress"
+
+      - name: Test CLI
+        run: |
+          clicharm banner "HI" --color cyan
+          clicharm sparkline "1,5,3,8,2,7"
+          echo '{"a":1,"b":2,"c":3}' | clicharm chart --type bar
+          echo '[{"x":1},{"x":2},{"x":3}]' | clicharm table
+          echo -e "name,age\nAlice,30\nBob,25" | clicharm csv
+          echo -e "INFO ok\nERROR fail" | clicharm log
+          echo '{"hello":"world"}' | clicharm json -
+
+      - name: Run tests
+        run: |
+          python -m pytest tests/ -v --tb=short
+
+      - name: Build check
+        run: |
+          pip install build
+          python -m build --sdist --wheel
